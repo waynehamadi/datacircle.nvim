@@ -1,0 +1,117 @@
+*datacircle.txt*  Find the best GTM APIs from Neovim
+
+Datacircle benchmarks all the GTM APIs and puts the results on its website,
+https://datacircle.dev. This plugin shows them in Neovim, from Datacircle's
+open API (https://api.datacircle.dev/v1). No key, no sign-up.
+
+==============================================================================
+CONTENTS                                                *datacircle.nvim*
+
+    Commands ............................... |:Datacircle|
+    Keys in a table ........................ |datacircle-keys|
+    Setup .................................. |datacircle-setup|
+    Lua API ................................ |datacircle-lua|
+    The calls it makes ..................... |datacircle-calls|
+
+It needs Neovim 0.10 or later and curl. Check them with
+`:checkhealth datacircle`.
+
+==============================================================================
+COMMANDS                                                *:Datacircle*
+
+:Datacircle apis [{words}]                              *:Datacircle-apis*
+        Every GTM API, with its slug, its plans and providers and its best
+        plan. With {words}, only the APIs whose name or slug holds them all.
+        `:Datacircle` alone does the same.
+
+:Datacircle best {api} [{limit}]                        *:Datacircle-best*
+        Who is best for an API, best first: rank, provider, plan, score out
+        of 100, price per 1,000 and the plan's price. {api} is its slug
+        (`email-finder`) or its name (`Employee email`). {limit} is 1 to 50,
+        10 when left out.
+
+:Datacircle plans [{words}] [api={api}] [sort={sort}] [limit={n}] [offset={n}]
+                                                        *:Datacircle-plans*
+        Searches every plan, or one API's. {words} must all be in the
+        provider's or the plan's name. {sort} is `score` (best first, the
+        default), `provider` (A to Z) or `price` (lowest price per 1,000
+        first).
+
+:Datacircle provider {provider}                         *:Datacircle-provider*
+        One provider on every API it sells: its rank on each and its plans.
+        {provider} is its slug (`bright-data`) or its name (`Bright Data`).
+
+:Datacircle pick                                        *:Datacircle-pick*
+        Pick an API with |vim.ui.select()|, then see who is best for it.
+        Telescope, fzf-lua or snacks.nvim show the list when they replace
+        |vim.ui.select()|.
+
+<Tab> completes the commands, the APIs' slugs and the options of `plans`.
+
+==============================================================================
+KEYS IN A TABLE                                         *datacircle-keys*
+
+Each table opens in a window of its own, and the next one opens there too.
+
+    <CR>    The row's next table: who is best for an API, or a plan's
+            provider on every API it sells.
+    o       Open the row's page on datacircle.dev in your browser.
+    ]]      The next plans (`plans` only).
+    [[      The plans before (`plans` only).
+    R       Call the API again.
+    q       Close the table.
+
+==============================================================================
+SETUP                                                   *datacircle-setup*
+
+No setup is needed. To change a default:
+>lua
+    require("datacircle").setup({
+      open = "split",    -- where a table opens: "split", "vsplit", "tab"
+                         -- or "current"
+      limit = 10,        -- plans a table shows when no limit is given
+      timeout = 30,      -- seconds a call may take
+    })
+<
+==============================================================================
+LUA API                                                 *datacircle-lua*
+
+Each function calls the API in the background and gives `done` the API's
+answer, or `nil` and an error: `err.message` is the API's own words, and
+`err.status` its 4xx when it refused the call.
+
+datacircle.apis({done})                                 *datacircle.apis()*
+datacircle.best({api}, {opts}, {done})                  *datacircle.best()*
+        {opts}: `limit`.
+datacircle.plans({opts}, {done})                        *datacircle.plans()*
+        {opts}: `api`, `query`, `sort`, `limit`, `offset`.
+datacircle.provider({provider}, {done})                 *datacircle.provider()*
+datacircle.show({kind}, {args})                         *datacircle.show()*
+        Shows a table as |:Datacircle| does. {kind} is "apis", "best",
+        "plans" or "provider".
+datacircle.pick()                                       *datacircle.pick()*
+
+Example:
+>lua
+    require("datacircle").best("email-finder", { limit = 3 }, function(answer, err)
+      if err then return vim.notify(err.message, vim.log.levels.ERROR) end
+      for _, plan in ipairs(answer.plans) do
+        print(plan.rank, plan.provider, plan.plan, plan.score, plan.perThousand)
+      end
+    end)
+<
+==============================================================================
+THE CALLS IT MAKES                                      *datacircle-calls*
+
+Each table is one call to https://api.datacircle.dev/v1, its spec at
+https://api.datacircle.dev/v1/openapi.json:
+
+    apis        GET /apis
+    best        GET /apis/{slug}/best
+    plans       GET /plans
+    provider    GET /providers/{slug}
+
+The API takes 60 calls a minute from one address. Its data is under
+CC BY 4.0: credit Datacircle (https://datacircle.dev) where you show it.
+
+ vim:tw=78:ts=8:ft=help:norl:
